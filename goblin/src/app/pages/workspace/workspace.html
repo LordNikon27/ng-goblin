@@ -11,20 +11,25 @@
     </div>
 
     <div class="project-navigation">
-      <button nz-button nzType="primary">
+      <button nz-button nzType="primary"  (click)="openProjectModal()">
         <span nz-icon nzType="plus"></span>
         Nuovo progetto
       </button>
 
-      <button nz-button nzType="text">
+      <button nz-button nzType="text" (click)="openProjectList()">
         <span nz-icon nzType="folder-open"></span>
         Progetti
       </button>
 
       <div class="active-project">
-        <span class="active-project__label">Progetto attivo</span>
-        <strong>Nessun progetto</strong>
-      </div>
+      <span class="active-project__label">
+        Progetto attivo
+      </span>
+
+      <strong>
+        {{ activeProject()?.name ?? 'Nessun progetto' }}
+      </strong>
+    </div>
     </div>
 
     <div class="header-actions">
@@ -140,7 +145,8 @@
               nzType="text"
               nz-tooltip
               nzTooltipPlacement="right"
-              nzTooltipTitle="Aggiungi nodo">
+              nzTooltipTitle="Aggiungi nodo"
+              (click)="openNodeModal()">
 
               <span nz-icon nzType="plus-circle"></span>
             </button>
@@ -188,37 +194,93 @@
               nzMin="500px">
 
               <section class="graph-canvas">
-                <div class="canvas-placeholder">
-                  <div class="canvas-placeholder__icon">
-                    <span nz-icon nzType="apartment"></span>
-                  </div>
 
-                  <h1>Investigation Graph</h1>
+  <div
+    #cytoscapeContainer
+    class="cytoscape-container">
+  </div>
 
-                  <p>
-                    Crea o apri un progetto per iniziare a costruire il grafo.
-                  </p>
+  @if (!activeProject()) {
+    <div class="canvas-placeholder">
+      <div class="canvas-placeholder__icon">
+        <span nz-icon nzType="apartment"></span>
+      </div>
 
-                  <button nz-button nzType="primary">
-                    <span nz-icon nzType="plus"></span>
-                    Crea il primo progetto
-                  </button>
-                </div>
+      <h1>Investigation Graph</h1>
 
-                <div class="canvas-controls">
-                  <button nz-button nzType="default" nzShape="circle">
-                    <span nz-icon nzType="plus"></span>
-                  </button>
+      <p>
+        Crea o apri un progetto per iniziare a costruire il grafo.
+      </p>
 
-                  <button nz-button nzType="default" nzShape="circle">
-                    <span nz-icon nzType="minus"></span>
-                  </button>
+      <button
+        nz-button
+        nzType="primary"
+        (click)="openProjectModal()">
 
-                  <button nz-button nzType="default" nzShape="circle">
-                    <span nz-icon nzType="fullscreen"></span>
-                  </button>
-                </div>
-              </section>
+        <span nz-icon nzType="plus"></span>
+        Crea il primo progetto
+      </button>
+    </div>
+  } @else if (nodes().length === 0) {
+    <div class="canvas-placeholder">
+      <div class="canvas-placeholder__icon">
+        <span nz-icon nzType="global"></span>
+      </div>
+
+      <h1>{{ activeProject()?.name }}</h1>
+
+      <p>
+        Il progetto non contiene ancora nodi.
+        Aggiungi il primo sito web.
+      </p>
+
+      <button
+        nz-button
+        nzType="primary"
+        (click)="openNodeModal()">
+
+        <span nz-icon nzType="plus-circle"></span>
+        Aggiungi il primo nodo
+      </button>
+    </div>
+  }
+
+  <div class="canvas-controls">
+    <button
+      nz-button
+      nzType="default"
+      nzShape="circle"
+      nz-tooltip
+      nzTooltipTitle="Aumenta zoom"
+      (click)="zoomIn()">
+
+      <span nz-icon nzType="plus"></span>
+    </button>
+
+    <button
+      nz-button
+      nzType="default"
+      nzShape="circle"
+      nz-tooltip
+      nzTooltipTitle="Riduci zoom"
+      (click)="zoomOut()">
+
+      <span nz-icon nzType="minus"></span>
+    </button>
+
+    <button
+      nz-button
+      nzType="default"
+      nzShape="circle"
+      nz-tooltip
+      nzTooltipTitle="Adatta il grafo"
+      (click)="fitGraph()">
+
+      <span nz-icon nzType="fullscreen"></span>
+    </button>
+  </div>
+
+</section>
 
             </nz-splitter-panel>
 
@@ -367,3 +429,251 @@
   </main>
 
 </nz-layout>
+
+
+<nz-modal
+  nzTitle="Crea nuovo progetto"
+  nzOkText="Crea progetto"
+  nzCancelText="Annulla"
+  [nzVisible]="projectModalVisible()"
+  [nzOkLoading]="projectSaving()"
+  [nzOkDisabled]="projectForm.invalid"
+  [nzClosable]="!projectSaving()"
+  [nzMaskClosable]="!projectSaving()"
+  (nzOnCancel)="closeProjectModal()"
+  (nzOnOk)="saveProject()">
+
+  <ng-container *nzModalContent>
+    <form
+      nz-form
+      nzLayout="vertical"
+      [formGroup]="projectForm"
+      (ngSubmit)="saveProject()">
+
+      <nz-form-item>
+        <nz-form-label nzRequired>
+          Nome progetto
+        </nz-form-label>
+
+        <nz-form-control
+          nzErrorTip="Inserisci un nome valido, massimo 150 caratteri">
+
+          <input
+            nz-input
+            formControlName="name"
+            maxlength="150"
+            placeholder="Esempio: Analisi sito cliente Alfa"
+            autocomplete="off">
+        </nz-form-control>
+      </nz-form-item>
+
+      <nz-form-item>
+        <nz-form-label>
+          Descrizione
+        </nz-form-label>
+
+        <nz-form-control
+          nzErrorTip="La descrizione non può superare 2000 caratteri">
+
+          <textarea
+            nz-input
+            formControlName="description"
+            maxlength="2000"
+            rows="4"
+            placeholder="Descrizione opzionale dell'indagine">
+          </textarea>
+        </nz-form-control>
+      </nz-form-item>
+
+    </form>
+  </ng-container>
+</nz-modal>
+
+<nz-modal
+  nzTitle="Aggiungi nodo"
+  nzOkText="Aggiungi nodo"
+  nzCancelText="Annulla"
+  [nzVisible]="nodeModalVisible()"
+  [nzOkLoading]="nodeSaving()"
+  [nzOkDisabled]="nodeForm.invalid"
+  [nzClosable]="!nodeSaving()"
+  [nzMaskClosable]="!nodeSaving()"
+  (nzOnCancel)="closeNodeModal()"
+  (nzOnOk)="saveNode()">
+
+  <ng-container *nzModalContent>
+    <form
+      nz-form
+      nzLayout="vertical"
+      [formGroup]="nodeForm"
+      (ngSubmit)="saveNode()">
+
+      <nz-form-item>
+        <nz-form-label nzRequired>
+          Tipo di nodo
+        </nz-form-label>
+
+        <nz-form-control>
+          <input
+            nz-input
+            value="Sito web"
+            readonly>
+        </nz-form-control>
+      </nz-form-item>
+
+      <nz-form-item>
+        <nz-form-label nzRequired>
+          Etichetta
+        </nz-form-label>
+
+        <nz-form-control
+          nzErrorTip="Inserisci un'etichetta, massimo 150 caratteri">
+
+          <input
+            nz-input
+            formControlName="label"
+            maxlength="150"
+            placeholder="Esempio: Sito principale"
+            autocomplete="off">
+        </nz-form-control>
+      </nz-form-item>
+
+      <nz-form-item>
+        <nz-form-label nzRequired>
+          Indirizzo del sito
+        </nz-form-label>
+
+        <nz-form-control
+          nzErrorTip="Inserisci un indirizzo HTTP o HTTPS valido">
+
+          <input
+            nz-input
+            formControlName="value"
+            maxlength="2048"
+            placeholder="https://example.com"
+            autocomplete="url">
+        </nz-form-control>
+      </nz-form-item>
+
+    </form>
+  </ng-container>
+</nz-modal>
+
+<nz-modal
+  nzTitle="Apri progetto"
+  nzCancelText="Chiudi"
+  [nzVisible]="projectListVisible()"
+  [nzFooter]="null"
+  [nzClosable]="!projectOpening()"
+  [nzMaskClosable]="!projectOpening()"
+  (nzOnCancel)="closeProjectList()">
+
+  <ng-container *nzModalContent>
+    <nz-spin [nzSpinning]="projectListLoading()">
+
+      @if (
+        !projectListLoading() &&
+        availableProjects().length === 0
+      ) {
+        <div class="project-list-empty">
+          <span
+            nz-icon
+            nzType="folder-open"
+            class="project-list-empty__icon">
+          </span>
+
+          <strong>Nessun progetto disponibile</strong>
+
+          <p>
+            Crea il primo progetto per iniziare una nuova indagine.
+          </p>
+
+          <button
+            nz-button
+            nzType="primary"
+            (click)="
+              closeProjectList();
+              openProjectModal()
+            ">
+
+            <span nz-icon nzType="plus"></span>
+            Nuovo progetto
+          </button>
+        </div>
+      } @else {
+        <nz-list
+          class="project-list"
+          nzItemLayout="horizontal">
+
+          @for (
+            project of availableProjects();
+            track project.id
+          ) {
+            <nz-list-item
+              class="project-list__item"
+              tabindex="0"
+              role="button"
+              (click)="openProject(project)"
+              (keydown.enter)="openProject(project)">
+
+              <nz-list-item-meta>
+                <nz-list-item-meta-title>
+                  <span class="project-list__name">
+                    {{ project.name }}
+                  </span>
+
+                  @if (
+                    activeProject()?.id === project.id
+                  ) {
+                    <span class="project-list__active">
+                      Attivo
+                    </span>
+                  }
+                </nz-list-item-meta-title>
+
+                <nz-list-item-meta-description>
+                  @if (project.description) {
+                    <span>
+                      {{ project.description }}
+                    </span>
+                  } @else {
+                    <span>
+                      Nessuna descrizione
+                    </span>
+                  }
+
+                  <small>
+                    Aggiornato:
+                    {{ project.updatedAt | date:'dd/MM/yyyy HH:mm' }}
+                  </small>
+                </nz-list-item-meta-description>
+              </nz-list-item-meta>
+
+              <ul nz-list-item-actions>
+                <nz-list-item-action>
+                  @if (projectOpening() === project.id) {
+                    <span nz-icon nzType="loading"></span>
+                  } @else {
+                    <button
+                      nz-button
+                      nzType="link"
+                      (click)="
+                        $event.stopPropagation();
+                        openProject(project)
+                      ">
+
+                      Apri
+                    </button>
+                  }
+                </nz-list-item-action>
+              </ul>
+
+            </nz-list-item>
+          }
+
+        </nz-list>
+      }
+
+    </nz-spin>
+  </ng-container>
+</nz-modal>
